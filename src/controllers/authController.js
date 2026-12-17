@@ -138,10 +138,16 @@ exports.sendOtp = async (req, res, next) => {
     }
 
     // Generate random four-digit OTP.
-    const otp = crypto
-      .randomInt(0, 10000)
-      .toString()
-      .padStart(4, "0");
+  // Google Play reviewer account
+const isPlayReviewer =
+  process.env.PLAY_REVIEW_ENABLED === "true" &&
+  mobile === process.env.PLAY_REVIEW_MOBILE;
+
+// Normal users receive random OTP.
+// Reviewer receives the configured fixed OTP.
+const otp = isPlayReviewer
+  ? process.env.PLAY_REVIEW_OTP
+  : crypto.randomInt(0, 10000).toString().padStart(4, "0");
 
     const expiresAt = new Date(
       Date.now() + getExpiryMinutes() * 60000
@@ -172,9 +178,11 @@ exports.sendOtp = async (req, res, next) => {
       }
     );
 
-    try {
-      await sendOtpSms(mobile, otp);
-    } catch (error) {
+  try {
+  if (!isPlayReviewer) {
+    await sendOtpSms(mobile, otp);
+  }
+} catch (error) {
       console.error(
         "SMS sending failed:",
         error.message
